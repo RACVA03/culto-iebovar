@@ -220,6 +220,7 @@ button.bibItem:hover,button.bibItem:focus-visible{border-color:var(--azul2);back
 #modalEdBib .edAcoes{display:flex;gap:8px;align-items:center;margin-top:12px}
 #modalBib .abc{margin:10px 0 4px}
 #modalBib .novaBib{margin-top:8px}
+.linkBtn{border:0;background:none;padding:0;color:var(--azul2);text-decoration:underline;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -4156,7 +4157,7 @@ const SEC = {
     <input type="file" id="fImgAviso" accept="image/*" hidden>
     ${inp("semana.avisos.rodape","Linha final (opcional)","Ex.: Ora pelos irmãos em preparação para o batismo")}
     ${chk("semana.mostrarAniversariantes","Mostrar os aniversariantes do mês")}
-    <p class="dica">Este mês: ${aniversariantesDoMes().map(esc).join(", ")||"nenhum registado"}.</p>`}`],
+    <p class="dica">Este mês: ${aniversariantesDoMes().map(esc).join(", ")||"nenhum registado"}. Para juntar ou mudar, vai a <button type="button" class="linkBtn" data-tab="aniversarios">Aniversários</button>.</p>`}`],
 
   boletim: ["Boletim", () => `
     ${chk("semana.temBoletim","Há boletim nesta semana")}
@@ -4186,9 +4187,6 @@ const SEC = {
     <div class="lin"><div class="curto">${inp("config.versiculoOfertas.ref","Referência")}</div><div>${txt("config.versiculoOfertas.texto","Texto")}</div></div>
     <h2>Programação semanal</h2>
     ${lista("config.horarios", (it)=>`${esc(it.dia||"")} ${esc(it.hora||"")}`, p=>`<div class="lin"><div class="curto">${inp(p+".dia","Dia")}</div><div class="curto">${inp(p+".hora","Hora")}</div><div>${inp(p+".texto","O quê")}</div></div>`, {dia:"",hora:"",texto:""}, "Adicionar horário")}
-    <h2>Aniversários</h2>
-    <p class="dica">Escreve todos uma vez. Cada semana aparecem só os do mês do culto.</p>
-    ${lista("config.aniversarios", (it)=>`${esc(it.dia||"?")}/${esc(it.mes||"?")} ${esc(it.nome||"")}`, p=>`<div class="lin"><div class="curto">${inp(p+".dia","Dia","06")}</div><div class="curto">${inp(p+".mes","Mês (1-12)","4")}</div><div>${inp(p+".nome","Nome")}</div></div>`, {dia:"",mes:"",nome:""}, "Adicionar aniversário")}
     <h2>Logótipo e fotos</h2>
     <p class="dica">As fotos vão rodando pelos slides de Boas-vindas e Oração. São reduzidas automaticamente.</p>
     <div class="fotos">${(E.config.fotos||[]).map((f,i)=>`<div><img src="${f}"><button class="mini del" data-rmfoto="${i}">✕</button></div>`).join("")}</div>
@@ -4200,6 +4198,9 @@ const SEC = {
     <h2>Recomeçar</h2>
     <button class="btn2" id="reset">↺ Repor tudo como veio</button>`; }],
   biblioteca: ["Biblioteca de louvores", () => { ordenarBiblioteca(); return `<div id="bibDef">${bibHTML()}</div>`; }],
+  aniversarios: ["Aniversários", () => `
+    <p class="dica" style="margin-top:0">Escreve todos uma vez. Cada semana, nos Avisos, aparecem sozinhos só os do mês do culto.</p>
+    ${lista("config.aniversarios", (it)=>`${esc(it.dia||"?")}/${esc(it.mes||"?")} ${esc(it.nome||"")}`, p=>`<div class="lin"><div class="curto">${inp(p+".dia","Dia","06")}</div><div class="curto">${inp(p+".mes","Mês (1-12)","4")}</div><div>${inp(p+".nome","Nome")}</div></div>`, {dia:"",mes:"",nome:""}, "Adicionar aniversário")}`],
   copias: ["Cópias e histórico", () => ""],
 };
 // ícone, subtítulo e grupo de cada secção no menu
@@ -4211,6 +4212,7 @@ const INFO = {
   avisos:   { ic:"FaBullhorn",     sub:"Avisos da semana e aniversariantes." },
   boletim:  { ic:"FaNewspaper",    sub:"O boletim dominical (com QR code)." },
   igreja:   { ic:"FaHouse",        sub:"Dados fixos da igreja: só se mexe quando algo muda.", grupo:"Sempre iguais" },
+  aniversarios:{ ic:"FaCakeCandles", sub:"Os aniversários de todos os irmãos. Cada mês aparecem sozinhos nos Avisos." },
   biblioteca:{ ic:"Biblioteca",    sub:"Todas as músicas guardadas, com a letra. Aparecem em 📚 Escolher da biblioteca, na aba Louvores." },
   copias:   { ic:"FaBookOpen",     sub:"Guardar ou abrir semanas, passar dados para outro computador." },
 };
@@ -4334,7 +4336,7 @@ function renderNav(V){
   const porSec = s => V.filter(v=>v.sec===s);
   document.getElementById("tabs").innerHTML = Object.entries(SEC).map(([k,[t]])=>{
     const inf=INFO[k]||{}, e=0, a=pendentes(porSec(k)).length;
-    const badge = ["inicio","igreja","biblioteca","copias"].includes(k) ? "" : e ? `<span class="estadoSec falta" title="${e} em falta">${e}</span>` : a ? `<span class="estadoSec aviso" title="${a} aviso${a>1?"s":""} por ver">${a}</span>` : `<span class="estadoSec ok" title="Completo">✓</span>`;
+    const badge = ["inicio","igreja","biblioteca","aniversarios","copias"].includes(k) ? "" : e ? `<span class="estadoSec falta" title="${e} em falta">${e}</span>` : a ? `<span class="estadoSec aviso" title="${a} aviso${a>1?"s":""} por ver">${a}</span>` : `<span class="estadoSec ok" title="Completo">✓</span>`;
     return `${inf.grupo?`<div class="grupo">${inf.grupo}</div>`:""}<button data-tab="${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${iconeSVG(inf.ic)}<span class="nome">${t}</span>${badge}</button>`;
   }).join("");
 }
@@ -4399,7 +4401,7 @@ function verificar(){
     if(vazio(b.link)&&vazio(E.config.boletimLink)&&!vazio(b.tema)) aviso("boletim","Não há link do boletim: o slide sai sem QR code.");
     if(ult && ult.boletim && !vazio(b.tema) && b.tema.trim().toLowerCase()===ult.boletim) aviso("boletim","O tema do boletim é o mesmo do último PowerPoint. Já puseste o boletim novo?");
   }
-  if(S.temAvisos!==false && S.mostrarAniversariantes!==false && S.dataISO && !aniversariantesDoMes().length) aviso("avisos",`Não há aniversariantes registados para ${MESES[new Date(S.dataISO+"T12:00").getMonth()]}. Se houver, junta-os nas Definições.`);
+  if(S.temAvisos!==false && S.mostrarAniversariantes!==false && S.dataISO && !aniversariantesDoMes().length) aviso("avisos",`Não há aniversariantes registados para ${MESES[new Date(S.dataISO+"T12:00").getMonth()]}. Se houver, junta-os na página Aniversários (menu da esquerda).`);
   return V;
 }
 // avisos ignorados nesta semana (ficam na semana; uma semana nova começa sem nenhum)
