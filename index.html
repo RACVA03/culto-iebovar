@@ -34,8 +34,8 @@ button{font:inherit;cursor:pointer}
 #form{padding:0}
 /* coluna 3: gerar e verificação */
 #lateral{width:390px;flex:0 0 390px;height:100vh;overflow:auto;padding:22px 20px 60px;display:flex;flex-direction:column;gap:16px;border-left:1px solid var(--linha);background:#EEF2F8}
-.obr{color:var(--erro);margin-left:3px}
-.falta-campo{border-color:var(--erro)!important;background:#FFF7F7!important}
+.obr{color:#D97706;margin-left:3px}
+.falta-campo{border-color:#E0A21B!important;background:#FFFBEB!important}
 #verif ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 #verif li{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.35;padding:8px 10px;border-radius:9px;cursor:pointer}
 #verif li.erro{background:#FEF2F2;color:#991B1B}
@@ -43,6 +43,11 @@ button{font:inherit;cursor:pointer}
 #verif li.ok{background:#F0FDF4;color:#166534;cursor:default}
 #verif li:hover.erro,#verif li:hover.aviso{outline:1px solid currentColor}
 #verif li .ic{font-weight:700;flex:0 0 16px}
+#verif li .txv{flex:1}
+#verif li .ignorar{flex:0 0 auto;border:1px solid #E0A21B;background:#fff;color:#7A4B00;border-radius:7px;padding:3px 9px;font-size:12.5px;font-weight:600;cursor:pointer;align-self:center}
+#verif li .ignorar:hover{background:#FDE9B8}
+#verif li.ignorados{background:transparent;padding:2px 0;cursor:default}
+#verif li.ignorados button{border:0;background:none;color:var(--mut);font-size:12.5px;text-decoration:underline;cursor:pointer;padding:0}
 .imgAviso{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .imgAviso img{width:160px;height:100px;object-fit:cover;border-radius:10px;border:1px solid var(--linha)}
 .imgAviso .vazio{width:160px;height:100px;border-radius:10px;border:1.5px dashed var(--linha);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center}
@@ -194,7 +199,20 @@ ul.versoes li .dica{margin:2px 0 0}
 #entrada button:disabled{opacity:.6;cursor:wait}
 #entrada .erroE{color:var(--erro);font-size:14px;margin-top:12px;line-height:1.45;min-height:1em}
 #entrada .ajuda{color:var(--mut);font-size:12.5px;text-align:center;margin-top:16px;line-height:1.45}
-#bibLista li.bibLetra{list-style:none;font-weight:800;color:var(--azul);font-size:15px;padding:8px 4px 2px;border-bottom:1px solid var(--linha);margin-bottom:4px}
+.abc{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 10px}
+.abc button{min-width:34px;height:34px;border:1px solid var(--linha);background:#fff;border-radius:8px;font-weight:700;font-size:14px;color:var(--azul);cursor:pointer;padding:0 6px}
+.abc button:hover{border-color:var(--azul2);background:#F2F7FF}
+.abc button.vazia{color:#B4BFCE;font-weight:500}
+.abc button.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.bibLetraBox{border:1px solid var(--linha);border-radius:12px;padding:10px 12px 12px;background:#FCFDFF}
+.bibCab{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
+.bibItem{border-bottom:1px solid var(--linha);padding:7px 2px}
+.bibItem.aberto{background:#F7FAFF;border-radius:8px;padding:8px 10px;border:1px solid var(--azul2);margin:4px 0}
+.bibLinha{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bibLinha small{color:var(--mut)}
+.bibLinha .semLetra{color:#B45309}
+#modalBib .abc{margin:10px 0 4px}
+#modalBib .novaBib{margin-top:8px}
 </style>
 </head>
 <body>
@@ -267,7 +285,7 @@ ul.versoes li .dica{margin:2px 0 0}
   <section class="painel" id="nuvem" hidden></section>
   <section class="painel" id="verif">
     <b>Antes de gerar</b>
-    <p class="dica">O PowerPoint só é gerado quando estiver tudo o que é obrigatório. Clica num ponto para ir lá.</p>
+    <p class="dica">Nada é obrigatório, mas o PowerPoint só é gerado quando já não houver avisos. Corrige o que falta ou carrega em <b>Ignorar</b>. Clica num aviso para ir lá.</p>
     <ul id="listaVerif"></ul>
   </section>
   <section class="painel">
@@ -320,8 +338,9 @@ ul.versoes li .dica{margin:2px 0 0}
 <div id="zoomPrev" hidden><canvas id="zoomCanvas" width="1600" height="900"></canvas><button class="seta esq" id="zoomAnt" aria-label="Slide anterior">‹</button><button class="seta dir" id="zoomSeg" aria-label="Slide seguinte">›</button><span class="num" id="zoomNum"></span></div>
 <div id="modalBib" hidden role="dialog" aria-modal="true" aria-labelledby="bibTit"><div class="caixa">
   <h2 id="bibTit" style="margin:0 0 4px">Escolher da biblioteca</h2>
-  <p class="dica" style="margin:0 0 8px">Toca numa música para a usar. A letra entra sozinha.</p>
+  <p class="dica" style="margin:0 0 8px">Escreve o nome ou toca numa letra, depois toca na música. A letra da música entra sozinha.</p>
   <input type="text" id="bibProcura" placeholder="Procurar por título ou cantor…" aria-label="Procurar na biblioteca">
+  <div id="bibABC"></div>
   <ul id="bibLista"></ul>
   <div class="acoes" style="justify-content:flex-end;margin-top:12px"><button class="btn2" id="bibFechar">Cancelar</button></div>
 </div></div>
@@ -3822,6 +3841,32 @@ async function definirPin(){
 
 // ---------------- letras: biblioteca e arrumação do texto colado
 // a biblioteca fica sempre por ordem alfabética do título (sem contar acentos nem maiúsculas); sem título vai para o fim
+const ABC="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat("#");
+function letraDe(titulo){ const c=String(titulo||"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase(); return /[A-Z]/.test(c)?c:"#"; }
+function barraABC(bib, ativa, attr){
+  const conta={}; bib.forEach(b=>{ if((b.titulo||"").trim()){ const l=letraDe(b.titulo); conta[l]=(conta[l]||0)+1; } });
+  return `<div class="abc" role="group" aria-label="Letras">${ABC.map(l=>`<button type="button" class="${l===ativa?"on":""} ${conta[l]?"":"vazia"}" ${attr}="${l}" aria-pressed="${l===ativa}" title="${conta[l]?conta[l]+" música"+(conta[l]>1?"s":""):"Sem músicas"}">${l}</button>`).join("")}</div>`;
+}
+let letraBib=null, bibAberto=null;
+function bibHTML(){
+  const bib=E.config.biblioteca=E.config.biblioteca||[];
+  const sel=letraBib;
+  const daLetra=sel?bib.map((it,i)=>[it,i]).filter(([it])=>it===bibAberto||((it.titulo||"").trim()&&letraDe(it.titulo)===sel)):[];
+  return `<p class="dica">${bib.filter(b=>(b.titulo||"").trim()).length} músicas guardadas. Toca numa letra para ver as músicas que começam por ela.</p>
+    ${barraABC(bib, sel, "data-bibletra")}
+    ${!sel?"":`<div class="bibLetraBox"><div class="bibCab"><b>Começadas por ${sel}</b><span class="dica" style="margin:0">${daLetra.length?daLetra.length+" música"+(daLetra.length>1?"s":""):"Ainda não há músicas começadas por esta letra."}</span></div>
+      ${daLetra.map(([it,i])=>{ const p=`config.biblioteca.${i}`, ab=it===bibAberto;
+        return `<div class="bibItem${ab?" aberto":""}"><div class="bibLinha"><span><b>${esc(it.titulo||"(sem título)")}</b>${it.artista?` <small>· ${esc(it.artista)}</small>`:""}${(it.letra||"").trim()?"":` <small class="semLetra">· sem letra</small>`}</span>
+          <button type="button" class="mini" data-bibabre="${i}">${ab?"Fechar":"✏️ Editar"}</button></div>
+          ${ab?`<div class="lin"><div>${inp(p+".titulo","Título","Ex.: Alívio")}</div><div>${inp(p+".artista","Cantor / banda")}</div></div>${txt(p+".letra","Letra",null,null,"letra")}
+          <div class="acoes" style="gap:8px;margin-top:8px"><button class="btn2 prim" data-okbib="${p}">💾 Guardar este louvor</button><button class="mini del" data-rm="config.biblioteca|${i}">Remover</button></div>`:""}</div>`; }).join("")}
+      <button class="add" data-bibnova="${sel}">+ Adicionar canção começada por ${sel==="#"?"um número ou outro sinal":sel}</button></div>`}`;
+}
+function redesenharBib(foco){ const el=document.getElementById("bibDef"); if(!el){ render(); return; } el.innerHTML=bibHTML(); if(foco){ const i=E.config.biblioteca.indexOf(bibAberto); const f=document.querySelector(`[data-p="config.biblioteca.${i}.titulo"]`); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); f.scrollIntoView({block:"center"}); } } }
+function novaNaBiblioteca(l){
+  const it={titulo:l==="#"?"":l,artista:"",letra:""};
+  (E.config.biblioteca=E.config.biblioteca||[]).push(it); letraBib=l; bibAberto=it; guardar(); redesenharBib(true);
+}
 function ordenarBiblioteca(){
   const b=E&&E.config&&E.config.biblioteca; if(!Array.isArray(b)) return;
   const tit=x=>String((x&&x.titulo)||"").trim();
@@ -4086,8 +4131,8 @@ const SEC = {
     <div class="acoes" style="margin-top:8px"><button class="btn2" id="addFoto">📷 Adicionar fotos</button><button class="btn2" id="trocaLogo">Trocar logótipo</button></div>
     <input type="file" id="fFoto" accept="image/*" multiple hidden><input type="file" id="fLogo" accept="image/png" hidden>
     <h2>Biblioteca de louvores</h2>
-    <p class="dica">Os louvores ficam sempre por <b>ordem alfabética</b> (arrumam-se sozinhos quando guardas). Aparecem em <b>📚 Escolher da biblioteca</b>, na aba Louvores. Depois de escrever, carrega em <b>💾 Guardar</b>.</p>
-    ${lista("config.biblioteca", it=>esc(it.titulo||"Louvor novo")+(it.artista?" · "+esc(it.artista):""), p=>`<div class="lin"><div>${inp(p+".titulo","Título","Ex.: Alívio")}</div><div>${inp(p+".artista","Cantor / banda")}</div></div>${txt(p+".letra","Letra",null,null,"letra")}<button class="btn2 prim" data-okbib="${p}" style="margin-top:8px">💾 Guardar este louvor</button>`, {titulo:"",artista:"",letra:""}, "Adicionar à biblioteca", true)}
+    <p class="dica">Os louvores ficam arrumados por letra. Aparecem em <b>📚 Escolher da biblioteca</b>, na aba Louvores. Depois de escrever, carrega em <b>💾 Guardar</b>.</p>
+    <div id="bibDef">${bibHTML()}</div>
     ${NUVEM?`<h2>PIN da igreja</h2>
     <p class="dica">Para entrar na plataforma é preciso o PIN (quem só tem o link não vê nada). ${NV.temPin?"Já existe um PIN.":"<b>Ainda não existe PIN: cria-o agora.</b>"}</p>
     <button class="btn2 prim" id="definirPin">🔑 ${NV.temPin?"Mudar PIN":"Criar PIN"}</button>`:""}
@@ -4156,18 +4201,18 @@ function guardarSemana(auto){
   if(!auto) toast(`Semana ${S.dataISO?"de "+dataLegivel(S.dataISO):""} guardada. Está no Início, em "Semanas guardadas".`);
 }
 function paginaInicio(){
-  const V=verificar(), erros=V.filter(v=>v.nivel==="erro").length, S=E.semana;
+  const V=pendentes(), erros=V.length, S=E.semana;
   const sem=(E.semanas||[]);
   return `
     <p style="font-size:15px;line-height:1.55;margin:4px 0 0">Aqui preparas o <b>PowerPoint do culto de domingo</b> da IEB Ovar. Preenches o que o pastor mandou, os louvores e os avisos, e a plataforma faz os slides sozinha, com um visual diferente todas as semanas.</p>
     <div class="passos">
       <div><span class="nr">1</span><b>Preenche</b>Vai pelas abas do menu: Semana, Louvores, Mensagem, Avisos e Boletim.</div>
-      <div><span class="nr">2</span><b>Confirma</b>À direita, em <i>Antes de gerar</i>, vês o que ainda falta. Toca num ponto para ir lá.</div>
+      <div><span class="nr">2</span><b>Confirma</b>À direita, em <i>Antes de gerar</i>, vês os avisos. Corrige ou carrega em <i>Ignorar</i>.</div>
       <div><span class="nr">3</span><b>Gera</b>Escolhe PowerPoint ou PDF e carrega no botão azul. O ficheiro fica no teu computador.</div>
     </div>
     <div class="estadoSemana" style="background:${erros?"#FFF8E6":"#F0FDF4"};border:1px solid ${erros?"#F5D58A":"#BBF7D0"}">
-      <div class="tx"><b>Semana em preparação:</b> ${S.dataISO?esc(dataLegivel(S.dataISO)):"sem data"}${(S.mensagem||{}).titulo?` · "${esc(S.mensagem.titulo)}"`:""}<br>${erros?`Falta${erros>1?"m":""} <b>${erros}</b> coisa${erros>1?"s":""} para poder gerar.`:"Está tudo pronto para gerar."}</div>
-      <button class="btn2 prim" data-tab="${erros?(V.find(v=>v.nivel==="erro")||{}).sec||"semana":"semana"}">Continuar a preencher →</button>
+      <div class="tx"><b>Semana em preparação:</b> ${S.dataISO?esc(dataLegivel(S.dataISO)):"sem data"}${(S.mensagem||{}).titulo?` · "${esc(S.mensagem.titulo)}"`:""}<br>${erros?`Há <b>${erros}</b> aviso${erros>1?"s":""} por ver antes de gerar (corrige ou carrega em Ignorar).`:"Está tudo pronto para gerar."}</div>
+      <button class="btn2 prim" data-tab="${erros?(V[0]||{}).sec||"semana":"semana"}">Continuar a preencher →</button>
       <button class="btn2" data-novasemana="1">🗒️ Começar semana nova</button>
     </div>
     <h2>Semanas guardadas</h2>
@@ -4192,16 +4237,29 @@ async function usarSemana(i, parte){
 // ---------------- escolher um louvor da biblioteca
 function escolherDaBiblioteca(){
   return new Promise(ok=>{
-    const m=document.getElementById("modalBib"), q=document.getElementById("bibProcura"), ul=document.getElementById("bibLista");
+    const m=document.getElementById("modalBib"), q=document.getElementById("bibProcura"), ul=document.getElementById("bibLista"), abc=document.getElementById("bibABC");
     ordenarBiblioteca();
     const bib=(E.config.biblioteca||[]).filter(b=>b.titulo);
-    const letra=b=>{ const c=String(b.titulo||"").trim().normalize("NFD").charAt(0).toUpperCase(); return /[A-Z]/.test(c)?c:"#"; };
     const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-    const desenha=()=>{ const t=norm(q.value); const l=bib.map((b,i)=>[b,i]).filter(([b])=>!t||norm(b.titulo+" "+b.artista).includes(t));
-      ul.innerHTML = bib.length ? (l.length ? l.map(([b,i],j)=>`${(j===0||letra(l[j-1][0])!==letra(b))?`<li class="bibLetra">${letra(b)}</li>`:""}<li><button type="button" data-bi="${i}"><b>${esc(b.titulo)}</b><small>${esc(b.artista||"")}${b.letra?"":" · sem letra"}</small></button></li>`).join("") : `<li class="dica">Nenhuma música com "${esc(q.value)}".</li>`)
-        : `<li class="dica">A biblioteca ainda está vazia. As músicas entram nela quando usas ✨ Colar e arrumar ou ⭐ Guardar na biblioteca.</li>`; };
-    const fim=v=>{ m.hidden=true; ul.onclick=null; document.getElementById("bibFechar").onclick=null; ok(v); };
-    ul.onclick=e=>{ const b=e.target.closest("[data-bi]"); if(b) fim(bib[+b.dataset.bi]); };
+    let letra=null;
+    const item=([b,i])=>`<li><button type="button" data-bi="${i}"><b>${esc(b.titulo)}</b><small>${esc(b.artista||"")}${b.letra?"":(b.artista?" · ":"")+"sem letra"}</small></button></li>`;
+    const desenha=()=>{
+      const t=norm(q.value);
+      abc.innerHTML = bib.length ? barraABC(bib, t?null:letra, "data-bl") : "";
+      if(!bib.length){ ul.innerHTML=`<li class="dica">A biblioteca ainda está vazia. As músicas entram nela quando usas ✨ Colar e arrumar ou ⭐ Guardar na biblioteca.</li>`; return; }
+      if(t){ const l=bib.map((b,i)=>[b,i]).filter(([b])=>norm(b.titulo+" "+b.artista).includes(t));
+        ul.innerHTML = l.length ? l.map(item).join("") : `<li class="dica">Nenhuma música com "${esc(q.value)}".</li>`; return; }
+      if(!letra){ ul.innerHTML=`<li class="dica">Toca numa letra para ver as músicas.</li>`; return; }
+      const l=bib.map((b,i)=>[b,i]).filter(([b])=>letraDe(b.titulo)===letra);
+      ul.innerHTML = (l.length ? l.map(item).join("") : `<li class="dica">Ainda não há músicas começadas por ${letra}.</li>`)
+        + `<li class="novaBib"><button type="button" class="add" data-novabib="${letra}">+ Adicionar canção começada por ${letra}</button></li>`;
+    };
+    const fim=v=>{ m.hidden=true; ul.onclick=null; abc.onclick=null; document.getElementById("bibFechar").onclick=null; ok(v); };
+    abc.onclick=e=>{ const b=e.target.closest("[data-bl]"); if(!b) return; letra = letra===b.dataset.bl && !q.value ? null : b.dataset.bl; q.value=""; desenha(); };
+    ul.onclick=e=>{
+      const b=e.target.closest("[data-bi]"); if(b){ fim(bib[+b.dataset.bi]); return; }
+      const n=e.target.closest("[data-novabib]"); if(n){ const l=n.dataset.novabib; fim(null); tab="igreja"; render(); novaNaBiblioteca(l); }
+    };
     document.getElementById("bibFechar").onclick=()=>fim(null);
     q.value=""; q.oninput=desenha; desenha(); m.hidden=false; q.focus();
   });
@@ -4211,8 +4269,8 @@ function atualizarEstado(){ const V=verificar(); renderNav(V); renderVerif(V); }
 function renderNav(V){
   const porSec = s => V.filter(v=>v.sec===s);
   document.getElementById("tabs").innerHTML = Object.entries(SEC).map(([k,[t]])=>{
-    const inf=INFO[k]||{}, e=porSec(k).filter(v=>v.nivel==="erro").length, a=porSec(k).filter(v=>v.nivel==="aviso").length;
-    const badge = ["inicio","igreja","copias"].includes(k) ? "" : e ? `<span class="estadoSec falta" title="${e} em falta">${e}</span>` : a ? `<span class="estadoSec aviso" title="Para confirmar">!</span>` : `<span class="estadoSec ok" title="Completo">✓</span>`;
+    const inf=INFO[k]||{}, e=0, a=pendentes(porSec(k)).length;
+    const badge = ["inicio","igreja","copias"].includes(k) ? "" : e ? `<span class="estadoSec falta" title="${e} em falta">${e}</span>` : a ? `<span class="estadoSec aviso" title="${a} aviso${a>1?"s":""} por ver">${a}</span>` : `<span class="estadoSec ok" title="Completo">✓</span>`;
     return `${inf.grupo?`<div class="grupo">${inf.grupo}</div>`:""}<button data-tab="${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${iconeSVG(inf.ic)}<span class="nome">${t}</span>${badge}</button>`;
   }).join("");
 }
@@ -4222,7 +4280,8 @@ function hoje(){ const d=new Date(); return d.toISOString().slice(0,10); }
 function assinatura(x){ return JSON.stringify(x||"").toLowerCase().replace(/\s+/g," "); }
 function verificar(){
   const S=E.semana||{}, M=S.mensagem||{}, V=[];
-  const erro=(sec,texto,campo)=>V.push({sec,texto,campo,nivel:"erro"}), aviso=(sec,texto)=>V.push({sec,texto,nivel:"aviso"});
+  // nada é obrigatório: tudo é aviso (amarelo) e cada um pode ser ignorado
+  const erro=(sec,texto,campo)=>V.push({sec,texto,campo,nivel:"aviso"}), aviso=(sec,texto)=>V.push({sec,texto,nivel:"aviso"});
   const ult=(E.historico||[]).find(h=>h.dataISO && h.dataISO!==S.dataISO);
   // Semana
   if(vazio(S.dataISO)) erro("semana","Falta a data do culto.");
@@ -4279,19 +4338,26 @@ function verificar(){
   if(S.temAvisos!==false && S.mostrarAniversariantes!==false && S.dataISO && !aniversariantesDoMes().length) aviso("avisos",`Não há aniversariantes registados para ${MESES[new Date(S.dataISO+"T12:00").getMonth()]}. Se houver, junta-os nas Definições.`);
   return V;
 }
+// avisos ignorados nesta semana (ficam na semana; uma semana nova começa sem nenhum)
+function ignorados(){ const S=E.semana||{}; return Array.isArray(S.ignorados)?S.ignorados:[]; }
+function pendentes(V){ const ig=ignorados(); return (V||verificar()).filter(v=>!ig.includes(v.texto)); }
 function renderVerif(V){
   V=V||verificar();
-  const erros=V.filter(v=>v.nivel==="erro"), avisos=V.filter(v=>v.nivel==="aviso");
+  const pend=pendentes(V), nIgn=V.length-pend.length;
   const g=document.getElementById("gerar");
-  g.classList.toggle("bloq", erros.length>0);
-  g.innerHTML = erros.length ? (erros.length===1 ? "Falta 1 coisa para gerar" : `Faltam ${erros.length} coisas para gerar`) : `▶ Gerar ${typeof formato!=="undefined"?FORMATO_NOMES[formato]:"PowerPoint"}`;
+  g.classList.toggle("bloq", pend.length>0);
+  g.innerHTML = pend.length ? (pend.length===1 ? "Há 1 aviso por ver" : `Há ${pend.length} avisos por ver`) : `▶ Gerar ${typeof formato!=="undefined"?FORMATO_NOMES[formato]:"PowerPoint"}`;
   const nomeSec=s=>(SEC[s]||[s])[0];
   document.getElementById("listaVerif").innerHTML =
-    (erros.length||avisos.length ? "" : `<li class="ok"><span class="ic">✓</span><span>Está tudo preenchido. Podes gerar.</span></li>`) +
-    erros.map(v=>`<li class="erro" data-irsec="${v.sec}"><span class="ic">✕</span><span><b>${nomeSec(v.sec)}:</b> ${esc(v.texto)}</span></li>`).join("") +
-    avisos.map(v=>`<li class="aviso" data-irsec="${v.sec}"><span class="ic">!</span><span><b>${nomeSec(v.sec)}:</b> ${esc(v.texto)}</span></li>`).join("");
+    (pend.length ? "" : `<li class="ok"><span class="ic">✓</span><span>${nIgn?"Não há avisos por ver. Podes gerar.":"Está tudo preenchido. Podes gerar."}</span></li>`) +
+    pend.map(v=>`<li class="aviso" data-irsec="${v.sec}"><span class="ic">!</span><span class="txv"><b>${nomeSec(v.sec)}:</b> ${esc(v.texto)}</span><button type="button" class="ignorar" data-ignorar="${esc(v.texto)}" title="Ignorar este aviso e gerar mesmo assim">Ignorar</button></li>`).join("") +
+    (nIgn ? `<li class="ignorados"><button type="button" id="verIgnorados">↺ Voltar a mostrar ${nIgn===1?"o aviso ignorado":"os "+nIgn+" avisos ignorados"}</button></li>` : "");
 }
-document.getElementById("listaVerif").addEventListener("click", e=>{ const li=e.target.closest("[data-irsec]"); if(!li) return; tab=li.dataset.irsec; mostrarFaltas=true; render(); document.getElementById("centro").scrollTop=0; });
+document.getElementById("listaVerif").addEventListener("click", e=>{
+  const ig=e.target.closest("[data-ignorar]");
+  if(ig){ e.stopPropagation(); E.semana.ignorados=ignorados().concat(ig.dataset.ignorar); guardar(); atualizarEstado(); if(tab==="inicio") render(); return; }
+  if(e.target.closest("#verIgnorados")){ e.stopPropagation(); E.semana.ignorados=[]; guardar(); atualizarEstado(); if(tab==="inicio") render(); return; }
+  const li=e.target.closest("[data-irsec]"); if(!li) return; tab=li.dataset.irsec; mostrarFaltas=true; render(); document.getElementById("centro").scrollTop=0; });
 function dataLegivel(iso){ if(!iso) return ""; const d=new Date(iso+"T12:00"); return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`; }
 function aniversariantesDoMes(){
   const iso=E.semana.dataISO; if(!iso) return [];
@@ -4318,13 +4384,16 @@ document.addEventListener("change", e=>{
 document.addEventListener("click", e=>{
   const t=e.target.closest("button"); if(!t) return;
   if(t.dataset.tab){ tab=t.dataset.tab; render(); document.getElementById("centro").scrollTop=0; return; }
+  if(t.dataset.bibletra){ letraBib = letraBib===t.dataset.bibletra ? null : t.dataset.bibletra; bibAberto=null; redesenharBib(); return; }
+  if(t.dataset.bibabre!=null){ const it=E.config.biblioteca[+t.dataset.bibabre]; bibAberto = bibAberto===it ? null : it; redesenharBib(); return; }
+  if(t.dataset.bibnova){ novaNaBiblioteca(t.dataset.bibnova); return; }
   if(t.dataset.imgaviso){ imgDestino=t.dataset.imgaviso; document.getElementById("fImgAviso").click(); return; }
   if(t.dataset.rmimg){ delete get(E,t.dataset.rmimg).imagem; render(); guardar(); return; }
   if(t.dataset.add){ const arr=get(E,t.dataset.add)||[]; arr.push(JSON.parse(t.dataset.novo)); set(E,t.dataset.add,arr); render(); guardar(); return; }
   if(t.dataset.rm){ const [p,i]=t.dataset.rm.split("|"); perguntar("Remover este item?").then(ok=>{ if(!ok) return; get(E,p).splice(+i,1); render(); guardar(); }); return; }
   if(t.dataset.mv){ const [p,i,d]=t.dataset.mv.split("|"); const a=get(E,p), j=+i+ +d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; render(); guardar(); return; }
   if(t.dataset.guardabib){ const it=get(E,t.dataset.guardabib); if(!it.titulo){ avisar("Dá um título ao louvor primeiro."); return; } if(!(it.letra||"").trim()){ avisar("Este louvor ainda não tem letra. Cola a letra primeiro."); return; } paraBiblioteca(it); guardar(); toast(`"${it.titulo}" guardado na biblioteca.`); return; }
-  if(t.dataset.okbib){ const it=get(E,t.dataset.okbib)||{}; if(!(it.titulo||"").trim()){ avisar("Dá um título ao louvor primeiro."); return; } ordenarBiblioteca(); guardar(); render(); toast(`"${it.titulo}" está guardado na biblioteca.${(it.letra||"").trim()?"":" (Ainda sem letra.)"}`); return; }
+  if(t.dataset.okbib){ const it=get(E,t.dataset.okbib)||{}; if(!(it.titulo||"").trim()){ avisar("Dá um título ao louvor primeiro."); return; } ordenarBiblioteca(); if(tab==="igreja"){ letraBib=letraDe(it.titulo); bibAberto=null; } guardar(); render(); toast(`"${it.titulo}" está guardado na biblioteca.${(it.letra||"").trim()?"":" (Ainda sem letra.)"}`); return; }
   if(t.dataset.dabib){
     const destino=t.dataset.dabib;
     escolherDaBiblioteca().then(b=>{
@@ -4772,7 +4841,7 @@ async function verTodos(){
   const m=document.getElementById("todos"), gr=document.getElementById("todosGrelha"), est=document.getElementById("todosEstado"), fl=document.getElementById("todosFaltas");
   const eu=++nTodos; m.hidden=false; gr.innerHTML=""; fl.innerHTML=""; est.textContent="A preparar os slides…";
   document.getElementById("todosFechar").focus();
-  try{ const V=verificar().filter(v=>v.nivel==="erro"); if(V.length) fl.innerHTML=`<div class="faltas">⚠️ Ainda falta${V.length>1?"m":""} <b>${V.length}</b> coisa${V.length>1?"s":""} para poder gerar (vê a lista "Antes de gerar"). Os slides abaixo mostram como está agora.</div>`; }catch(e){}
+  try{ const V=pendentes(); if(V.length) fl.innerHTML=`<div class="faltas">⚠️ Ainda há <b>${V.length}</b> aviso${V.length>1?"s":""} por ver antes de gerar (vê a lista "Antes de gerar": corrige ou carrega em Ignorar). Os slides abaixo mostram como está agora.</div>`; }catch(e){}
   try{
     const r=await capturar(); if(eu!==nTodos) return;
     slidesTodos=r.slides;
@@ -4821,15 +4890,13 @@ document.querySelectorAll('input[name="formato"]').forEach(r=>{ r.checked=r.valu
 
 document.getElementById("gerar").onclick = async ()=>{
   const b=document.getElementById("gerar");
-  const V=verificar(), erros=V.filter(v=>v.nivel==="erro");
+  const erros=pendentes();
   if(erros.length){
     mostrarFaltas=true; tab=erros[0].sec; render(); document.getElementById("centro").scrollTop=0;
-    msg(`Ainda não dá para gerar: ${erros.length===1?"falta 1 coisa":"faltam "+erros.length+" coisas"} (vê a lista "Antes de gerar").`,"erro");
-    avisar("Ainda não dá para gerar o PowerPoint. Falta:\n\n• "+erros.slice(0,8).map(v=>v.texto).join("\n• ")+(erros.length>8?`\n• … e mais ${erros.length-8}`:"")+"\n\nOs campos em falta estão marcados a vermelho.");
+    msg(`Ainda não dá para gerar: ${erros.length===1?"há 1 aviso":"há "+erros.length+" avisos"} por ver (vê a lista "Antes de gerar").`,"erro");
+    avisar("Ainda não dá para gerar. Há avisos por ver:\n\n• "+erros.slice(0,8).map(v=>v.texto).join("\n• ")+(erros.length>8?`\n• … e mais ${erros.length-8}`:"")+"\n\nNa lista \"Antes de gerar\", à direita, corrige cada um ou carrega em Ignorar. Quando já não houver avisos, podes gerar.");
     return;
   }
-  const avs=V.filter(v=>v.nivel==="aviso");
-  if(avs.length && !(await perguntar("Antes de gerar, confirma:\n\n• "+avs.map(v=>v.texto).join("\n• ")+"\n\nGerar mesmo assim?"))) return;
   const dir = await pastaPronta();
   const fazPptx=formato!=="pdf", fazPdf=formato!=="pptx";
   b.disabled=true; msg(`A criar o ${FORMATO_NOMES[formato]}… (uns segundos)`);
