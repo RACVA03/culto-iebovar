@@ -194,6 +194,7 @@ ul.versoes li .dica{margin:2px 0 0}
 #entrada button:disabled{opacity:.6;cursor:wait}
 #entrada .erroE{color:var(--erro);font-size:14px;margin-top:12px;line-height:1.45;min-height:1em}
 #entrada .ajuda{color:var(--mut);font-size:12.5px;text-align:center;margin-top:16px;line-height:1.45}
+#bibLista li.bibLetra{list-style:none;font-weight:800;color:var(--azul);font-size:15px;padding:8px 4px 2px;border-bottom:1px solid var(--linha);margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -2917,10 +2918,48 @@ var qrcode = function() {
         anim({ n: nome, fx: rr() > 0.5 ? "pulse" : "spin", t: "with", d: Math.floor(rr() * 800), dur: 2200 + Math.floor(rr() * 2500) });
       });
     }
+    // faixas pretas em cima e em baixo (o projetor corta as pontas): tudo encolhe e fica no meio.
+    // config.faixasProjetor = % da altura de cada faixa (0 = sem faixas; por defeito 8)
+    const FX = Math.max(0, Math.min(20, Number(C.faixasProjetor ?? 8) || 0)) / 100;
+    const K = 1 - 2 * FX, OY = H * FX, OX = W * (1 - K) / 2;
+    function encolhe(o) {
+      if (!o || !FX) return o;
+      const n = Object.assign({}, o);
+      if (typeof n.x === "number") {
+        const w = typeof n.w === "number" ? n.w : 0;
+        const esq = n.x <= 0.02, dir = n.x + w >= W - 0.02;
+        // o que encosta a um lado (fotos) continua encostado a esse lado
+        n.x = esq && !dir ? n.x * K : dir && !esq ? W - (W - n.x) * K : OX + n.x * K;
+      }
+      if (typeof n.y === "number") n.y = OY + n.y * K;
+      for (const k of ["w", "h", "rectRadius", "fontSize", "charSpacing"]) if (typeof n[k] === "number") n[k] = n[k] * K;
+      if (typeof n.margin === "number") n.margin *= K; else if (Array.isArray(n.margin)) n.margin = n.margin.map(m => m * K);
+      return n;
+    }
+    const CRUS = [];
+    // no fim, as faixas pretas ficam por cima de tudo (tapam brilhos e enfeites que passem da margem)
+    function taparFaixas() {
+      if (!FX) return;
+      for (const s0 of CRUS) for (const [nome, y] of [["!!faixaC", 0], ["!!faixaB", H - OY]])
+        s0.addShape(pres.ShapeType.rect, { x: 0, y, w: W, h: OY, fill: { color: "000000" }, line: { color: "000000", width: 0 }, objectName: nome });
+    }
+    const corrida = t => Array.isArray(t) ? t.map(r => r && r.options ? Object.assign({}, r, { options: encolhe(r.options) }) : r) : t;
     function novo(secao, bg, tr) {
       if (!secoes.has(secao)) { pres.addSection({ title: secao }); secoes.add(secao); }
-      const s = pres.addSlide({ sectionTitle: secao }); slideNo++;
-      s.background = { data: bg }; TRANS[slideNo] = tr || "morph"; ultimo = s;
+      const s0 = pres.addSlide({ sectionTitle: secao }); slideNo++; CRUS.push(s0);
+      TRANS[slideNo] = tr || "morph";
+      let s = s0;
+      if (FX) {
+        s0.background = { color: "000000" };
+        s0.addImage({ data: bg, x: 0, y: OY, w: W, h: H * K, objectName: "!!fundo" });
+        s = {
+          addText: (t, o) => { s0.addText(corrida(t), encolhe(o)); return s; },
+          addShape: (tp, o) => { s0.addShape(tp, encolhe(o)); return s; },
+          addImage: o => { s0.addImage(encolhe(o)); return s; },
+          addNotes: n => s0.addNotes(n),
+        };
+      } else s0.background = { data: bg };
+      ultimo = s;
       enfeitar(s);
       return s;
     }
@@ -3494,6 +3533,7 @@ var qrcode = function() {
     }
     MAPA = IDX.mapa || IDX.msg;
     for (const it of plano) await it.build();
+    taparFaixas();
     // modo captura: devolve os slides desenhados (para pré-visualizar ou fazer PDF), sem escrever o .pptx
     if (opcoes.capturar) return { slides: pres.slides, info: { slides: slideNo, paleta: palKey, paletaNome: P.nome, motivo, fundo, seed } };
 
@@ -3781,10 +3821,17 @@ async function definirPin(){
 }
 
 // ---------------- letras: biblioteca e arrumação do texto colado
+// a biblioteca fica sempre por ordem alfabética do título (sem contar acentos nem maiúsculas); sem título vai para o fim
+function ordenarBiblioteca(){
+  const b=E&&E.config&&E.config.biblioteca; if(!Array.isArray(b)) return;
+  const tit=x=>String((x&&x.titulo)||"").trim();
+  b.sort((a,c)=>{ const ta=tit(a), tc=tit(c); if(!ta||!tc) return (!ta)-(!tc); return ta.localeCompare(tc,"pt",{sensitivity:"base",numeric:true}); });
+}
 function paraBiblioteca(it){
   const b=E.config.biblioteca=E.config.biblioteca||[];
-  const ex=b.find(x=>x.titulo.trim().toLowerCase()===String(it.titulo).trim().toLowerCase());
+  const ex=b.find(x=>String(x.titulo||"").trim().toLowerCase()===String(it.titulo).trim().toLowerCase());
   if(ex){ ex.letra=it.letra; if(it.artista) ex.artista=it.artista; } else b.push({titulo:it.titulo,artista:it.artista||"",letra:it.letra});
+  ordenarBiblioteca();
 }
 function arrumarLetra(texto, titulo, artista){
   const LIXO=/^(composi[çc][ãa]o|compositor(es)?|letra(\s+e\s+m[úu]sica)?\s*:|autor(es)?\s*:|int[ée]rprete|tradu[çc][ãa]o|enviad[ao] por|revis(ão|ões)|fonte\s*:|©|copyright|todos os direitos|ver (mais|tradução|cifra)|cifra\b|ouvir\b|editar\b|corrigir\b|imprimir\b|compartilhar|partilhar|letras?\.mus|mais tocadas|\d+\s+visualiza)/i;
@@ -3894,10 +3941,10 @@ const txt = (p,l,ph,dica,cls,obr) => `${lab(l,obr)}<textarea class="${cls||""} $
 const linhas = (p,l,ph,dica) => `<label>${l}</label><textarea data-l="${p}" placeholder="${esc(ph||"")}">${esc((get(E,p)||[]).join("\n"))}</textarea>${dica?`<p class="dica">${dica}</p>`:""}`;
 const chk = (p,l) => `<label class="chk"><input type="checkbox" data-c="${p}" ${get(E,p)!==false?"checked":""}> ${l}</label>`;
 const sel = (p,l,ops) => `<label>${l}</label><select data-p="${p}">${ops.map(([v,t])=>`<option value="${v}" ${get(E,p)===v?"selected":""}>${t}</option>`).join("")}</select>`;
-function lista(p, titulo, render, novo, txtAdd){
+function lista(p, titulo, render, novo, txtAdd, semSetas){
   const arr = get(E,p)||[];
   return arr.map((it,i)=>`<div class="bloco"><div class="cab"><b>${titulo(it,i)}</b>
-    <button class="mini" data-mv="${p}|${i}|-1" title="Subir">↑</button><button class="mini" data-mv="${p}|${i}|1" title="Descer">↓</button>
+    ${semSetas?"":`<button class="mini" data-mv="${p}|${i}|-1" title="Subir">↑</button><button class="mini" data-mv="${p}|${i}|1" title="Descer">↓</button>`}
     <button class="mini del" data-rm="${p}|${i}">Remover</button></div>${render(`${p}.${i}`,it,i)}</div>`).join("")
     + `<button class="add" data-add="${p}" data-novo='${esc(JSON.stringify(novo))}'>+ ${txtAdd}</button>`;
 }
@@ -4013,7 +4060,7 @@ const SEC = {
     <div class="lin"><div>${inp("semana.boletim.leituraTitulo","Sugestão de leitura")}</div><div>${inp("semana.boletim.leituraSub","Subtítulo / autor")}</div></div>
     ${linhas("semana.boletim.oracao","Lista de oração (um por linha)")}`}`],
 
-  igreja: ["Definições", () => `
+  igreja: ["Definições", () => { ordenarBiblioteca(); return `
     <h2>Dados da igreja (ficam guardados)</h2>
     ${inp("config.igreja","Nome da igreja")}
     <div class="lin"><div>${inp("config.pastor","Pastor")}</div><div>${inp("config.telefone","Telefone")}</div></div>
@@ -4022,6 +4069,10 @@ const SEC = {
     ${txt("config.boasVindasTexto","Texto de boas-vindas")}
     ${inp("config.proximo","Linha do último slide","Até domingo · EBD 10h · Culto 11h15")}
     ${inp("config.boletimLink","Link do boletim (por defeito)")}
+    <h2>Projetor</h2>
+    <label for="faixasProj">Faixas pretas em cima e em baixo</label>
+    <select id="faixasProj" data-p="config.faixasProjetor">${[["0","Sem faixas (slide inteiro)"],["4","Pequenas"],["6","Médias-pequenas"],["8","Médias (recomendado)"],["10","Grandes"],["12","Muito grandes"],["15","Enormes"]].map(([v,t])=>`<option value="${v}" ${String(E.config.faixasProjetor??"8")===v?"selected":""}>${t}</option>`).join("")}</select>
+    <p class="dica">O projetor corta as pontas de cima e de baixo. Com as faixas, tudo encolhe um pouco e fica no meio. Se ainda cortar, escolhe faixas maiores. Vale para todos os slides.</p>
     <h2>Versículo das ofertas</h2>
     <div class="lin"><div class="curto">${inp("config.versiculoOfertas.ref","Referência")}</div><div>${txt("config.versiculoOfertas.texto","Texto")}</div></div>
     <h2>Programação semanal</h2>
@@ -4035,13 +4086,13 @@ const SEC = {
     <div class="acoes" style="margin-top:8px"><button class="btn2" id="addFoto">📷 Adicionar fotos</button><button class="btn2" id="trocaLogo">Trocar logótipo</button></div>
     <input type="file" id="fFoto" accept="image/*" multiple hidden><input type="file" id="fLogo" accept="image/png" hidden>
     <h2>Biblioteca de louvores</h2>
-    <p class="dica">Os louvores guardados aqui aparecem em <b>📚 Escolher da biblioteca</b>, na aba Louvores. Depois de escrever, carrega em <b>💾 Guardar</b>.</p>
-    ${lista("config.biblioteca", it=>esc(it.titulo||"Louvor novo")+(it.artista?" · "+esc(it.artista):""), p=>`<div class="lin"><div>${inp(p+".titulo","Título","Ex.: Alívio")}</div><div>${inp(p+".artista","Cantor / banda")}</div></div>${txt(p+".letra","Letra",null,null,"letra")}<button class="btn2 prim" data-okbib="${p}" style="margin-top:8px">💾 Guardar este louvor</button>`, {titulo:"",artista:"",letra:""}, "Adicionar à biblioteca")}
+    <p class="dica">Os louvores ficam sempre por <b>ordem alfabética</b> (arrumam-se sozinhos quando guardas). Aparecem em <b>📚 Escolher da biblioteca</b>, na aba Louvores. Depois de escrever, carrega em <b>💾 Guardar</b>.</p>
+    ${lista("config.biblioteca", it=>esc(it.titulo||"Louvor novo")+(it.artista?" · "+esc(it.artista):""), p=>`<div class="lin"><div>${inp(p+".titulo","Título","Ex.: Alívio")}</div><div>${inp(p+".artista","Cantor / banda")}</div></div>${txt(p+".letra","Letra",null,null,"letra")}<button class="btn2 prim" data-okbib="${p}" style="margin-top:8px">💾 Guardar este louvor</button>`, {titulo:"",artista:"",letra:""}, "Adicionar à biblioteca", true)}
     ${NUVEM?`<h2>PIN da igreja</h2>
     <p class="dica">Para entrar na plataforma é preciso o PIN (quem só tem o link não vê nada). ${NV.temPin?"Já existe um PIN.":"<b>Ainda não existe PIN: cria-o agora.</b>"}</p>
     <button class="btn2 prim" id="definirPin">🔑 ${NV.temPin?"Mudar PIN":"Criar PIN"}</button>`:""}
     <h2>Recomeçar</h2>
-    <button class="btn2" id="reset">↺ Repor tudo como veio</button>`],
+    <button class="btn2" id="reset">↺ Repor tudo como veio</button>`; }],
   copias: ["Cópias e histórico", () => ""],
 };
 // ícone, subtítulo e grupo de cada secção no menu
@@ -4142,10 +4193,12 @@ async function usarSemana(i, parte){
 function escolherDaBiblioteca(){
   return new Promise(ok=>{
     const m=document.getElementById("modalBib"), q=document.getElementById("bibProcura"), ul=document.getElementById("bibLista");
+    ordenarBiblioteca();
     const bib=(E.config.biblioteca||[]).filter(b=>b.titulo);
+    const letra=b=>{ const c=String(b.titulo||"").trim().normalize("NFD").charAt(0).toUpperCase(); return /[A-Z]/.test(c)?c:"#"; };
     const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
     const desenha=()=>{ const t=norm(q.value); const l=bib.map((b,i)=>[b,i]).filter(([b])=>!t||norm(b.titulo+" "+b.artista).includes(t));
-      ul.innerHTML = bib.length ? (l.length ? l.map(([b,i])=>`<li><button type="button" data-bi="${i}"><b>${esc(b.titulo)}</b><small>${esc(b.artista||"")}${b.letra?"":" · sem letra"}</small></button></li>`).join("") : `<li class="dica">Nenhuma música com "${esc(q.value)}".</li>`)
+      ul.innerHTML = bib.length ? (l.length ? l.map(([b,i],j)=>`${(j===0||letra(l[j-1][0])!==letra(b))?`<li class="bibLetra">${letra(b)}</li>`:""}<li><button type="button" data-bi="${i}"><b>${esc(b.titulo)}</b><small>${esc(b.artista||"")}${b.letra?"":" · sem letra"}</small></button></li>`).join("") : `<li class="dica">Nenhuma música com "${esc(q.value)}".</li>`)
         : `<li class="dica">A biblioteca ainda está vazia. As músicas entram nela quando usas ✨ Colar e arrumar ou ⭐ Guardar na biblioteca.</li>`; };
     const fim=v=>{ m.hidden=true; ul.onclick=null; document.getElementById("bibFechar").onclick=null; ok(v); };
     ul.onclick=e=>{ const b=e.target.closest("[data-bi]"); if(b) fim(bib[+b.dataset.bi]); };
@@ -4271,7 +4324,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.rm){ const [p,i]=t.dataset.rm.split("|"); perguntar("Remover este item?").then(ok=>{ if(!ok) return; get(E,p).splice(+i,1); render(); guardar(); }); return; }
   if(t.dataset.mv){ const [p,i,d]=t.dataset.mv.split("|"); const a=get(E,p), j=+i+ +d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; render(); guardar(); return; }
   if(t.dataset.guardabib){ const it=get(E,t.dataset.guardabib); if(!it.titulo){ avisar("Dá um título ao louvor primeiro."); return; } if(!(it.letra||"").trim()){ avisar("Este louvor ainda não tem letra. Cola a letra primeiro."); return; } paraBiblioteca(it); guardar(); toast(`"${it.titulo}" guardado na biblioteca.`); return; }
-  if(t.dataset.okbib){ const it=get(E,t.dataset.okbib)||{}; if(!(it.titulo||"").trim()){ avisar("Dá um título ao louvor primeiro."); return; } guardar(); render(); toast(`"${it.titulo}" está guardado na biblioteca.${(it.letra||"").trim()?"":" (Ainda sem letra.)"}`); return; }
+  if(t.dataset.okbib){ const it=get(E,t.dataset.okbib)||{}; if(!(it.titulo||"").trim()){ avisar("Dá um título ao louvor primeiro."); return; } ordenarBiblioteca(); guardar(); render(); toast(`"${it.titulo}" está guardado na biblioteca.${(it.letra||"").trim()?"":" (Ainda sem letra.)"}`); return; }
   if(t.dataset.dabib){
     const destino=t.dataset.dabib;
     escolherDaBiblioteca().then(b=>{
@@ -4630,6 +4683,7 @@ function pintarTexto(g,text,o,k){
 async function desenharSlide(g,s,Wpx){
   const k=Wpx/13.333, Hpx=Wpx*9/16;
   g.save(); g.clearRect(0,0,Wpx,Hpx); g.fillStyle="#0B2350"; g.fillRect(0,0,Wpx,Hpx);
+  if(s.background&&s.background.color){ g.fillStyle="#"+s.background.color; g.fillRect(0,0,Wpx,Hpx); }
   if(s.background&&s.background.data){ const i=await imagemDe(s.background.data).catch(()=>null); if(i) g.drawImage(i,0,0,Wpx,Hpx); }
   for(const ob of s.objs){
     const o=ob.o; g.save();
