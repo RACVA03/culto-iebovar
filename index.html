@@ -206,11 +206,18 @@ ul.versoes li .dica{margin:2px 0 0}
 .abc button.on{background:var(--azul);border-color:var(--azul);color:#fff}
 .bibLetraBox{border:1px solid var(--linha);border-radius:12px;padding:10px 12px 12px;background:#FCFDFF}
 .bibCab{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
-.bibItem{border-bottom:1px solid var(--linha);padding:7px 2px}
-.bibItem.aberto{background:#F7FAFF;border-radius:8px;padding:8px 10px;border:1px solid var(--azul2);margin:4px 0}
-.bibLinha{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.bibLinha small{color:var(--mut)}
-.bibLinha .semLetra{color:#B45309}
+.bibBusca input{width:100%;box-sizing:border-box;border:1px solid var(--linha);border-radius:10px;font:inherit;font-size:15px;padding:11px 12px;background:#fff;color:var(--txt)}
+.bibBusca input:focus{outline:none;border-color:var(--azul2)}
+button.bibItem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--linha);background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 6px;font:inherit;color:var(--txt);cursor:pointer}
+button.bibItem:hover,button.bibItem:focus-visible{border-color:var(--azul2);background:#F2F7FF}
+.bibItem .bibNome{flex:1;display:flex;flex-direction:column}
+.bibItem .bibNome small{color:var(--mut);font-size:12.5px}
+.bibItem .semLetra{font-size:12px;color:#B45309;background:#FFF8E6;border-radius:999px;padding:2px 8px}
+.bibItem .bibEd{opacity:.5;font-size:14px}
+#modalEdBib{z-index:45}
+#modalEdBib .caixa{max-width:680px;max-height:92vh;overflow:auto}
+#modalEdBib textarea.letra{min-height:300px}
+#modalEdBib .edAcoes{display:flex;gap:8px;align-items:center;margin-top:12px}
 #modalBib .abc{margin:10px 0 4px}
 #modalBib .novaBib{margin-top:8px}
 </style>
@@ -343,6 +350,14 @@ ul.versoes li .dica{margin:2px 0 0}
   <div id="bibABC"></div>
   <ul id="bibLista"></ul>
   <div class="acoes" style="justify-content:flex-end;margin-top:12px"><button class="btn2" id="bibFechar">Cancelar</button></div>
+</div></div>
+<div id="modalEdBib" class="modalCor" hidden role="dialog" aria-modal="true" aria-labelledby="edBibTit"><div class="caixa">
+  <h2 id="edBibTit" style="margin:0 0 10px">Música</h2>
+  <div class="lin"><div><label for="edTitulo">Título</label><input type="text" id="edTitulo" placeholder="Ex.: Alívio"></div><div><label for="edArtista">Cantor / banda</label><input type="text" id="edArtista"></div></div>
+  <label for="edLetra">Letra da música</label>
+  <textarea id="edLetra" class="letra" placeholder="# Estrofe 1&#10;Primeira linha&#10;Segunda linha&#10;&#10;# Refrão&#10;…"></textarea>
+  <p class="dica">Deixa uma linha em branco entre as estrofes.</p>
+  <div class="acoes edAcoes"><button type="button" class="mini del" id="edRemover">🗑 Apagar da biblioteca</button><span style="flex:1"></span><button type="button" class="btn2" id="edCancelar">Cancelar</button><button type="button" class="btn2 prim" id="edGuardar">💾 Guardar</button></div>
 </div></div>
 <div id="modal" hidden><div class="caixa"><p id="modalTxt"></p><textarea id="modalArea" hidden></textarea><div class="acoes" style="justify-content:flex-end"><button class="btn2" id="modalNao">Cancelar</button><button class="btn2 prim" id="modalSim">Sim</button></div></div></div>
 
@@ -3847,25 +3862,74 @@ function barraABC(bib, ativa, attr){
   const conta={}; bib.forEach(b=>{ if((b.titulo||"").trim()){ const l=letraDe(b.titulo); conta[l]=(conta[l]||0)+1; } });
   return `<div class="abc" role="group" aria-label="Letras">${ABC.map(l=>`<button type="button" class="${l===ativa?"on":""} ${conta[l]?"":"vazia"}" ${attr}="${l}" aria-pressed="${l===ativa}" title="${conta[l]?conta[l]+" música"+(conta[l]>1?"s":""):"Sem músicas"}">${l}</button>`).join("")}</div>`;
 }
-let letraBib=null, bibAberto=null;
+let letraBib=null, buscaBib="";
+const normBib=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function bibHTML(){
   const bib=E.config.biblioteca=E.config.biblioteca||[];
-  const sel=letraBib;
-  const daLetra=sel?bib.map((it,i)=>[it,i]).filter(([it])=>it===bibAberto||((it.titulo||"").trim()&&letraDe(it.titulo)===sel)):[];
-  return `<p class="dica">${bib.filter(b=>(b.titulo||"").trim()).length} músicas guardadas. Toca numa letra para ver as músicas que começam por ela.</p>
-    ${barraABC(bib, sel, "data-bibletra")}
-    ${!sel?"":`<div class="bibLetraBox"><div class="bibCab"><b>Começadas por ${sel}</b><span class="dica" style="margin:0">${daLetra.length?daLetra.length+" música"+(daLetra.length>1?"s":""):"Ainda não há músicas começadas por esta letra."}</span></div>
-      ${daLetra.map(([it,i])=>{ const p=`config.biblioteca.${i}`, ab=it===bibAberto;
-        return `<div class="bibItem${ab?" aberto":""}"><div class="bibLinha"><span><b>${esc(it.titulo||"(sem título)")}</b>${it.artista?` <small>· ${esc(it.artista)}</small>`:""}${(it.letra||"").trim()?"":` <small class="semLetra">· sem letra</small>`}</span>
-          <button type="button" class="mini" data-bibabre="${i}">${ab?"Fechar":"✏️ Editar"}</button></div>
-          ${ab?`<div class="lin"><div>${inp(p+".titulo","Título","Ex.: Alívio")}</div><div>${inp(p+".artista","Cantor / banda")}</div></div>${txt(p+".letra","Letra",null,null,"letra")}
-          <div class="acoes" style="gap:8px;margin-top:8px"><button class="btn2 prim" data-okbib="${p}">💾 Guardar este louvor</button><button class="mini del" data-rm="config.biblioteca|${i}">Remover</button></div>`:""}</div>`; }).join("")}
-      <button class="add" data-bibnova="${sel}">+ Adicionar canção começada por ${sel==="#"?"um número ou outro sinal":sel}</button></div>`}`;
+  return `<p class="dica" style="margin-top:0">${bib.filter(b=>(b.titulo||"").trim()).length} músicas guardadas. Procura pelo nome ou toca numa letra. Toca numa música para a ver ou mudar.</p>
+    <div class="bibBusca"><input type="search" id="bibBusca" placeholder="🔎 Procurar pelo nome da música ou do cantor…" aria-label="Procurar música" value="${esc(buscaBib)}" autocomplete="off"></div>
+    <div id="bibABCpag">${barraABC(bib, buscaBib?null:letraBib, "data-bibletra")}</div>
+    <div id="bibRes">${bibResHTML()}</div>`;
 }
-function redesenharBib(foco){ const el=document.getElementById("bibDef"); if(!el){ render(); return; } el.innerHTML=bibHTML(); if(foco){ const i=E.config.biblioteca.indexOf(bibAberto); const f=document.querySelector(`[data-p="config.biblioteca.${i}.titulo"]`); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); f.scrollIntoView({block:"center"}); } } }
-function novaNaBiblioteca(l){
-  const it={titulo:l==="#"?"":l,artista:"",letra:""};
-  (E.config.biblioteca=E.config.biblioteca||[]).push(it); letraBib=l; bibAberto=it; guardar(); redesenharBib(true);
+function bibLinha(it,i){
+  return `<button type="button" class="bibItem" data-bibedit="${i}"><span class="bibNome"><b>${esc(it.titulo||"(sem título)")}</b>${it.artista?`<small>${esc(it.artista)}</small>`:""}</span>${(it.letra||"").trim()?"":`<span class="semLetra">sem letra</span>`}<span class="bibEd" aria-hidden="true">✏️</span></button>`;
+}
+function bibResHTML(){
+  const bib=E.config.biblioteca||[], lista=bib.map((it,i)=>[it,i]).filter(([it])=>(it.titulo||"").trim());
+  const t=normBib(buscaBib).trim();
+  if(t){
+    const l=lista.filter(([it])=>normBib(it.titulo+" "+(it.artista||"")).includes(t));
+    return `<div class="bibLetraBox"><div class="bibCab"><b>Resultados</b><span class="dica" style="margin:0">${l.length?l.length+" música"+(l.length>1?"s":""):"Nenhuma música com \""+esc(buscaBib)+"\"."}</span></div>
+      ${l.map(([it,i])=>bibLinha(it,i)).join("")}
+      <button class="add" data-bibnova="?">+ Adicionar canção nova</button></div>`;
+  }
+  const sel=letraBib; if(!sel) return "";
+  const l=lista.filter(([it])=>letraDe(it.titulo)===sel);
+  return `<div class="bibLetraBox"><div class="bibCab"><b>Começadas por ${sel}</b><span class="dica" style="margin:0">${l.length?l.length+" música"+(l.length>1?"s":""):"Ainda não há músicas começadas por esta letra."}</span></div>
+    ${l.map(([it,i])=>bibLinha(it,i)).join("")}
+    <button class="add" data-bibnova="${sel}">+ Adicionar canção começada por ${sel==="#"?"um número ou outro sinal":sel}</button></div>`;
+}
+function redesenharBib(){
+  const r=document.getElementById("bibRes"), a=document.getElementById("bibABCpag");
+  if(!r){ render(); return; }
+  a.innerHTML=barraABC(E.config.biblioteca||[], buscaBib?null:letraBib, "data-bibletra"); r.innerHTML=bibResHTML();
+}
+document.addEventListener("input", e=>{ if(e.target.id==="bibBusca"){ buscaBib=e.target.value; redesenharBib(); } });
+// ---------------- janela para ver / mudar uma música da biblioteca
+let edBib=null; // índice da música aberta (null = música nova)
+function abrirEdBib(i, letraNova){
+  const bib=E.config.biblioteca=E.config.biblioteca||[];
+  const it = i==null ? {titulo:letraNova&&letraNova.length===1&&letraNova!=="#"?letraNova:"",artista:"",letra:""} : bib[i];
+  edBib = i==null ? null : i;
+  document.getElementById("edBibTit").textContent = i==null ? "Música nova" : (it.titulo||"Música");
+  document.getElementById("edTitulo").value=it.titulo||"";
+  document.getElementById("edArtista").value=it.artista||"";
+  document.getElementById("edLetra").value=it.letra||"";
+  document.getElementById("edRemover").hidden = i==null;
+  const m=document.getElementById("modalEdBib"); m.hidden=false;
+  const f=document.getElementById("edTitulo"); f.focus(); f.setSelectionRange(f.value.length,f.value.length);
+  document.getElementById("edLetra").scrollTop=0;
+}
+function fecharEdBib(){ document.getElementById("modalEdBib").hidden=true; edBib=null; }
+function novaNaBiblioteca(l){ abrirEdBib(null, l); }
+async function guardarEdBib(){
+  const bib=E.config.biblioteca=E.config.biblioteca||[];
+  const titulo=document.getElementById("edTitulo").value.trim(), artista=document.getElementById("edArtista").value.trim(), letra=document.getElementById("edLetra").value;
+  if(!titulo){ avisar("Dá um título à música primeiro."); document.getElementById("edTitulo").focus(); return; }
+  const igual=bib.findIndex((x,k)=>k!==edBib && normBib(x.titulo).trim()===normBib(titulo));
+  if(igual>=0 && !(await perguntar(`Já existe uma música chamada "${bib[igual].titulo}" na biblioteca.\n\nSubstituir essa pela que estás a guardar?`))) return;
+  let it;
+  if(edBib==null){ it={titulo,artista,letra}; if(igual>=0) bib[igual]=it; else bib.push(it); }
+  else { it=bib[edBib]; it.titulo=titulo; it.artista=artista; it.letra=letra; if(igual>=0) bib.splice(igual,1); }
+  ordenarBiblioteca(); letraBib=letraDe(titulo); buscaBib=""; const bb=document.getElementById("bibBusca"); if(bb) bb.value="";
+  guardar(); fecharEdBib(); redesenharBib();
+  toast(`"${titulo}" está guardado na biblioteca.${letra.trim()?"":" (Ainda sem letra.)"}`);
+}
+async function removerEdBib(){
+  if(edBib==null) return;
+  const bib=E.config.biblioteca, it=bib[edBib];
+  if(!(await perguntar(`Apagar "${it.titulo}" da biblioteca?\n\n(Os louvores já postos nesta semana não mudam.)`))) return;
+  bib.splice(edBib,1); guardar(); fecharEdBib(); redesenharBib(); toast(`"${it.titulo}" saiu da biblioteca.`);
 }
 function ordenarBiblioteca(){
   const b=E&&E.config&&E.config.biblioteca; if(!Array.isArray(b)) return;
@@ -4105,7 +4169,7 @@ const SEC = {
     <div class="lin"><div>${inp("semana.boletim.leituraTitulo","Sugestão de leitura")}</div><div>${inp("semana.boletim.leituraSub","Subtítulo / autor")}</div></div>
     ${linhas("semana.boletim.oracao","Lista de oração (um por linha)")}`}`],
 
-  igreja: ["Definições", () => { ordenarBiblioteca(); return `
+  igreja: ["Definições", () => { return `
     <h2>Dados da igreja (ficam guardados)</h2>
     ${inp("config.igreja","Nome da igreja")}
     <div class="lin"><div>${inp("config.pastor","Pastor")}</div><div>${inp("config.telefone","Telefone")}</div></div>
@@ -4130,14 +4194,12 @@ const SEC = {
     <div class="fotos">${(E.config.fotos||[]).map((f,i)=>`<div><img src="${f}"><button class="mini del" data-rmfoto="${i}">✕</button></div>`).join("")}</div>
     <div class="acoes" style="margin-top:8px"><button class="btn2" id="addFoto">📷 Adicionar fotos</button><button class="btn2" id="trocaLogo">Trocar logótipo</button></div>
     <input type="file" id="fFoto" accept="image/*" multiple hidden><input type="file" id="fLogo" accept="image/png" hidden>
-    <h2>Biblioteca de louvores</h2>
-    <p class="dica">Os louvores ficam arrumados por letra. Aparecem em <b>📚 Escolher da biblioteca</b>, na aba Louvores. Depois de escrever, carrega em <b>💾 Guardar</b>.</p>
-    <div id="bibDef">${bibHTML()}</div>
     ${NUVEM?`<h2>PIN da igreja</h2>
     <p class="dica">Para entrar na plataforma é preciso o PIN (quem só tem o link não vê nada). ${NV.temPin?"Já existe um PIN.":"<b>Ainda não existe PIN: cria-o agora.</b>"}</p>
     <button class="btn2 prim" id="definirPin">🔑 ${NV.temPin?"Mudar PIN":"Criar PIN"}</button>`:""}
     <h2>Recomeçar</h2>
     <button class="btn2" id="reset">↺ Repor tudo como veio</button>`; }],
+  biblioteca: ["Biblioteca de louvores", () => { ordenarBiblioteca(); return `<div id="bibDef">${bibHTML()}</div>`; }],
   copias: ["Cópias e histórico", () => ""],
 };
 // ícone, subtítulo e grupo de cada secção no menu
@@ -4149,11 +4211,13 @@ const INFO = {
   avisos:   { ic:"FaBullhorn",     sub:"Avisos da semana e aniversariantes." },
   boletim:  { ic:"FaNewspaper",    sub:"O boletim dominical (com QR code)." },
   igreja:   { ic:"FaHouse",        sub:"Dados fixos da igreja: só se mexe quando algo muda.", grupo:"Sempre iguais" },
+  biblioteca:{ ic:"Biblioteca",    sub:"Todas as músicas guardadas, com a letra. Aparecem em 📚 Escolher da biblioteca, na aba Louvores." },
   copias:   { ic:"FaBookOpen",     sub:"Guardar ou abrir semanas, passar dados para outro computador." },
 };
 
 // ---------------- render e eventos
 let tab = "inicio";
+ICONES.Biblioteca = '<svg viewBox="0 0 24 24"><path d="M3 5h12v2H3V5zm0 4h12v2H3V9zm0 4h8v2H3v-2zm14-8h5v2.5h-3v9a3 3 0 1 1-2-2.83V5z"/></svg>';
 const iconeSVG = n => (ICONES[n]||"").replace("<svg",'<svg aria-hidden="true"');
 function render(){
   const V = verificar();
@@ -4258,7 +4322,7 @@ function escolherDaBiblioteca(){
     abc.onclick=e=>{ const b=e.target.closest("[data-bl]"); if(!b) return; letra = letra===b.dataset.bl && !q.value ? null : b.dataset.bl; q.value=""; desenha(); };
     ul.onclick=e=>{
       const b=e.target.closest("[data-bi]"); if(b){ fim(bib[+b.dataset.bi]); return; }
-      const n=e.target.closest("[data-novabib]"); if(n){ const l=n.dataset.novabib; fim(null); tab="igreja"; render(); novaNaBiblioteca(l); }
+      const n=e.target.closest("[data-novabib]"); if(n){ const l=n.dataset.novabib; fim(null); tab="biblioteca"; letraBib=l; buscaBib=""; render(); abrirEdBib(null, l); }
     };
     document.getElementById("bibFechar").onclick=()=>fim(null);
     q.value=""; q.oninput=desenha; desenha(); m.hidden=false; q.focus();
@@ -4270,7 +4334,7 @@ function renderNav(V){
   const porSec = s => V.filter(v=>v.sec===s);
   document.getElementById("tabs").innerHTML = Object.entries(SEC).map(([k,[t]])=>{
     const inf=INFO[k]||{}, e=0, a=pendentes(porSec(k)).length;
-    const badge = ["inicio","igreja","copias"].includes(k) ? "" : e ? `<span class="estadoSec falta" title="${e} em falta">${e}</span>` : a ? `<span class="estadoSec aviso" title="${a} aviso${a>1?"s":""} por ver">${a}</span>` : `<span class="estadoSec ok" title="Completo">✓</span>`;
+    const badge = ["inicio","igreja","biblioteca","copias"].includes(k) ? "" : e ? `<span class="estadoSec falta" title="${e} em falta">${e}</span>` : a ? `<span class="estadoSec aviso" title="${a} aviso${a>1?"s":""} por ver">${a}</span>` : `<span class="estadoSec ok" title="Completo">✓</span>`;
     return `${inf.grupo?`<div class="grupo">${inf.grupo}</div>`:""}<button data-tab="${k}" class="${k===tab?"on":""}" ${k===tab?'aria-current="page"':""}>${iconeSVG(inf.ic)}<span class="nome">${t}</span>${badge}</button>`;
   }).join("");
 }
@@ -4381,19 +4445,24 @@ document.addEventListener("change", e=>{
   }
   if(t.tagName==="SELECT" && t.dataset.p && t.dataset.p.endsWith(".estilo")){ guardar(); if(tab==="mensagem") pedirPreview(); }
 });
+document.getElementById("edGuardar").onclick=guardarEdBib;
+document.getElementById("edCancelar").onclick=fecharEdBib;
+document.getElementById("edRemover").onclick=removerEdBib;
+document.getElementById("modalEdBib").addEventListener("mousedown", e=>{ if(e.target.id==="modalEdBib") fecharEdBib(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.getElementById("modalEdBib").hidden && document.getElementById("modal").hidden){ e.stopImmediatePropagation(); fecharEdBib(); } }, true);
 document.addEventListener("click", e=>{
   const t=e.target.closest("button"); if(!t) return;
   if(t.dataset.tab){ tab=t.dataset.tab; render(); document.getElementById("centro").scrollTop=0; return; }
-  if(t.dataset.bibletra){ letraBib = letraBib===t.dataset.bibletra ? null : t.dataset.bibletra; bibAberto=null; redesenharBib(); return; }
-  if(t.dataset.bibabre!=null){ const it=E.config.biblioteca[+t.dataset.bibabre]; bibAberto = bibAberto===it ? null : it; redesenharBib(); return; }
-  if(t.dataset.bibnova){ novaNaBiblioteca(t.dataset.bibnova); return; }
+  if(t.dataset.bibletra){ letraBib = letraBib===t.dataset.bibletra && !buscaBib ? null : t.dataset.bibletra; buscaBib=""; const bb=document.getElementById("bibBusca"); if(bb) bb.value=""; redesenharBib(); return; }
+  if(t.dataset.bibedit!=null){ abrirEdBib(+t.dataset.bibedit); return; }
+  if(t.dataset.bibnova){ abrirEdBib(null, t.dataset.bibnova==="?" ? (buscaBib.trim()?"":null) : t.dataset.bibnova); if(t.dataset.bibnova==="?" && buscaBib.trim()){ const f=document.getElementById("edTitulo"); f.value=buscaBib.trim(); } return; }
   if(t.dataset.imgaviso){ imgDestino=t.dataset.imgaviso; document.getElementById("fImgAviso").click(); return; }
   if(t.dataset.rmimg){ delete get(E,t.dataset.rmimg).imagem; render(); guardar(); return; }
   if(t.dataset.add){ const arr=get(E,t.dataset.add)||[]; arr.push(JSON.parse(t.dataset.novo)); set(E,t.dataset.add,arr); render(); guardar(); return; }
   if(t.dataset.rm){ const [p,i]=t.dataset.rm.split("|"); perguntar("Remover este item?").then(ok=>{ if(!ok) return; get(E,p).splice(+i,1); render(); guardar(); }); return; }
   if(t.dataset.mv){ const [p,i,d]=t.dataset.mv.split("|"); const a=get(E,p), j=+i+ +d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; render(); guardar(); return; }
   if(t.dataset.guardabib){ const it=get(E,t.dataset.guardabib); if(!it.titulo){ avisar("Dá um título ao louvor primeiro."); return; } if(!(it.letra||"").trim()){ avisar("Este louvor ainda não tem letra. Cola a letra primeiro."); return; } paraBiblioteca(it); guardar(); toast(`"${it.titulo}" guardado na biblioteca.`); return; }
-  if(t.dataset.okbib){ const it=get(E,t.dataset.okbib)||{}; if(!(it.titulo||"").trim()){ avisar("Dá um título ao louvor primeiro."); return; } ordenarBiblioteca(); if(tab==="igreja"){ letraBib=letraDe(it.titulo); bibAberto=null; } guardar(); render(); toast(`"${it.titulo}" está guardado na biblioteca.${(it.letra||"").trim()?"":" (Ainda sem letra.)"}`); return; }
+  if(t.dataset.okbib){ const it=get(E,t.dataset.okbib)||{}; if(!(it.titulo||"").trim()){ avisar("Dá um título ao louvor primeiro."); return; } ordenarBiblioteca(); guardar(); render(); toast(`"${it.titulo}" está guardado na biblioteca.${(it.letra||"").trim()?"":" (Ainda sem letra.)"}`); return; }
   if(t.dataset.dabib){
     const destino=t.dataset.dabib;
     escolherDaBiblioteca().then(b=>{
